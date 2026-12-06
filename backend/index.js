@@ -30,6 +30,9 @@ const { rateLimit } = require("express-rate-limit");
 // Import the SQL query for inserting time entries
 const { insertTimeEntrySql } = require("./time-entry-query");
 
+// Import the time entry duration validation function
+const { getTimeEntryDurationError } = require("./time-entry-duration");
+
 // Create an Express app
 const app = express();
 
@@ -815,21 +818,11 @@ app.post("/time-entries", requireEmployee, async (req, res) => {
       });
     }
 
-    // Calculate the duration in milliseconds
-    const durationMilliseconds = clockOutDate.getTime() - clockInDate.getTime();
+    // Use the imported function to validate the time entry duration
+    const durationError = getTimeEntryDurationError(clockInDate, clockOutDate);
 
-    if (durationMilliseconds <= 0) {
-      return res.status(400).json({
-        error: "Clock-out must be after clock-in",
-      });
-    }
-
-    const maximumDurationMilliseconds = 24 * 60 * 60 * 1000;
-
-    if (durationMilliseconds > maximumDurationMilliseconds) {
-      return res.status(400).json({
-        error: "A time entry cannot exceed 24 hours",
-      });
+    if (durationError) {
+      return res.status(400).json({ error: durationError });
     }
 
     // Insert the new time entry into the database
